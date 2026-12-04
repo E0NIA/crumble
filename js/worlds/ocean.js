@@ -4,7 +4,7 @@ import { mergeVertices } from 'three/addons/utils/BufferGeometryUtils.js';
 import { RoundedBoxGeometry } from 'three/addons/geometries/RoundedBoxGeometry.js';
 import {
   CFG, W, Q, G, V, rand, smooth, Y_AXIS, uTime, SHARED, fbm, toon, withOutline, TEX, sprite, canvasTex,
-  skyTexture, moon, scene, surfacePoint, burst, puff, trail, disposeObj, sfx, randomDir, flashSprite,
+  skyTexture, moon, scene, camera, uSunDir, surfacePoint, burst, puff, trail, disposeObj, sfx, randomDir, flashSprite,
 } from '../core.js';
 import { atmosphere, makeClouds, updateClouds } from './meadow.js';
 
@@ -26,29 +26,96 @@ export function createOcean() {
     if (isl < 1) return 1 + 0.014 * Math.cos(isl * Math.PI / 2) + 0.002;
     return 1 + fbm(d.x * 9, d.y * 9, d.z * 9, 2) * 0.0025;
   }
-  const heightAt = baseHeight;
+  // ---------------- moving sea: the same wave sum runs in the shader and here, so things float on the swell
+  const WAVES = [ // direction (object space), frequency, speed, amplitude
+    [V(0.8, 0.3, 0.5).normalize(), 24, 1.1, 0.55], [V(-0.3, 0.9, 0.4).normalize(), 31, 1.4, 0.35],
+    [V(0.2, -0.4, 0.9).normalize(), 45, 1.9, 0.2], [V(-0.7, -0.2, 0.6).normalize(), 70, 2.6, 0.1],
+  ];
+  const WAVE_AMP = 0.0018, NORMAL_STR = 0.03;
+  const waterMask = (isl) => smooth(1.0, 1.3, isl);
+  function swellAt(d) { let h = 0; for (const [k, f, sp, a] of WAVES) h += a * Math.sin(d.dot(k) * f + uTime.value * sp); return h; }
+  const heightAt = (d) => baseHeight(d) + swellAt(d) * WAVE_AMP * waterMask(islandAt(d));
+
+  const vec = (v) => `vec3(${v.x.toFixed(4)},${v.y.toFixed(4)},${v.z.toFixed(4)})`;
+  const WAVE_GLSL = `
+    uniform float uTime;
+    float oceanH(vec3 p) { float h = 0.0;
+      ${WAVES.map(([k, f, sp, a]) => `h += ${a.toFixed(3)} * sin(dot(p, ${vec(k)}) * ${f.toFixed(1)} + uTime * ${sp.toFixed(2)});`).join('\n      ')}
+      return h; }
+    vec3 oceanGrad(vec3 p) { vec3 g = vec3(0.0);
+      ${WAVES.map(([k, f, sp, a]) => `g += ${(a * f).toFixed(3)} * cos(dot(p, ${vec(k)}) * ${f.toFixed(1)} + uTime * ${sp.toFixed(2)}) * ${vec(k)};`).join('\n      ')}
+      return g; }
+  `;
+  const uSunView = { value: V(0, 1, 0) };
+  function waterMaterial() {
+    const m = toon(0xffffff, { vertexColors: true, rim: 0.22, rimColor: 0xcff6ff });
+    const base = m.onBeforeCompile;
+    m.onBeforeCompile = (sh, r) => {
+      base(sh, r);
+      sh.uniforms.uTime = uTime; sh.uniforms.uSunView = uSunView;
+      sh.vertexShader = sh.vertexShader
+        .replace('void main() {', `attribute float aIsl; varying vec3 vP; varying float vIsl; varying vec3 vAX; varying vec3 vAY; varying vec3 vAZ;
+          ${WAVE_GLSL}
+          void main() {`)
+        .replace('#include <begin_vertex>', `#include <begin_vertex>
+          vec3 pd = normalize(position); vP = pd; vIsl = aIsl;
+          transformed += pd * oceanH(pd) * smoothstep(1.0, 1.3, aIsl) * ${WAVE_AMP.toFixed(5)};
+          vAX = normalize(normalMatrix * vec3(1.0, 0.0, 0.0)); vAY = normalize(normalMatrix * vec3(0.0, 1.0, 0.0)); vAZ = normalize(normalMatrix * vec3(0.0, 0.0, 1.0));`);
+      sh.fragmentShader = sh.fragmentShader
+        .replace('void main() {', `varying vec3 vP; varying float vIsl; varying vec3 vAX; varying vec3 vAY; varying vec3 vAZ; uniform vec3 uSunView;
+          ${WAVE_GLSL}
+          void main() { float oWat = 0.0, oFoam = 0.0; vec3 oP = normalize(vP);`)
+        .replace('#include <color_fragment>', `#include <color_fragment>
+          oWat = smoothstep(1.0, 1.25, vIsl);
+          float hn = oceanH(oP) / 1.2;
+          // two-tone swell bands: darker troughs, lighter faces, cel style
+          diffuseColor.rgb *= mix(1.0, mix(0.8, 1.06, smoothstep(-0.15, 0.1, hn)) + 0.08 * hn, oWat);
+          // foam on the crests, broken up so it reads as whitecaps
+          float brk = sin(dot(oP, vec3(53.0, -41.0, 67.0)) + uTime * 0.7) * sin(dot(oP, vec3(-38.0, 71.0, 29.0)) - uTime * 0.5);
+          float crest = smoothstep(0.8, 0.86, hn + brk * 0.16);
+          // drifting ripple lines
+          float rl = abs(sin(dot(oP, vec3(0.31, 0.62, -0.72)) * 62.0 + uTime * 1.3) + sin(dot(oP, vec3(-0.85, 0.12, 0.51)) * 78.0 - uTime * 1.1) + sin(dot(oP, vec3(0.44, -0.80, 0.41)) * 54.0 + uTime * 0.8));
+          float lines = smoothstep(0.14, 0.0, rl) * 0.4 * smoothstep(-0.1, 0.3, hn);
+          // surf hugging the beaches, with rings rolling in
+          float isW = step(1.0, vIsl);
+          float surf = smoothstep(1.1, 1.03, vIsl) * isW;
+          float ph = fract(uTime * 0.3 + dot(oP, vec3(3.0)));
+          float ring = smoothstep(0.035, 0.0, abs(vIsl - (1.38 - ph * 0.3))) * ph * isW;
+          oFoam = clamp(max(max(crest, lines) * oWat, max(surf, ring * 0.85)), 0.0, 1.0);
+          diffuseColor.rgb = mix(diffuseColor.rgb, vec3(0.95, 0.99, 1.0), oFoam);`)
+        .replace('#include <normal_fragment_maps>', `#include <normal_fragment_maps>
+          { vec3 gr = oceanGrad(oP); gr -= dot(gr, oP) * oP;
+            vec3 nO = normalize(oP - gr * ${NORMAL_STR.toFixed(4)});
+            vec3 nV = normalize(nO.x * vAX + nO.y * vAY + nO.z * vAZ);
+            normal = normalize(mix(normal, nV, oWat)); }`)
+        .replace('#include <opaque_fragment>', `
+          { vec3 hv = normalize(uSunView + normalize(vViewPosition));
+            float sp = pow(max(dot(normal, hv), 0.0), 70.0);
+            outgoingLight += vec3(1.0, 0.97, 0.88) * smoothstep(0.45, 0.55, sp) * 0.7 * oWat * (1.0 - oFoam); }
+          #include <opaque_fragment>`);
+    };
+    m.customProgramCacheKey = () => 'ocean-water-v1';
+    return m;
+  }
 
   // ---------------- ocean mesh
   {
     let g = new THREE.IcosahedronGeometry(1, Q.detail + 6);
     g.deleteAttribute('normal'); g.deleteAttribute('uv'); g = mergeVertices(g);
-    const p = g.attributes.position, col = new Float32Array(p.count * 3), d = V(), c = new THREE.Color();
-    const deep = new THREE.Color(0x2a78c8), mid = new THREE.Color(0x3aa0e0), shallow = new THREE.Color(0x46d6d2), lines = new THREE.Color(0xbdf3ff);
-    const foam = new THREE.Color(0xf4fbff), sand = new THREE.Color(0xf7deaa), grass = new THREE.Color(0x7cc95b);
+    const p = g.attributes.position, col = new Float32Array(p.count * 3), isl = new Float32Array(p.count), d = V(), c = new THREE.Color();
+    const deep = new THREE.Color(0x1f68b8), mid = new THREE.Color(0x3aa0e0), shallow = new THREE.Color(0x46d6d2);
+    const sand = new THREE.Color(0xf7deaa), grass = new THREE.Color(0x7cc95b);
     for (let i = 0; i < p.count; i++) {
       d.fromBufferAttribute(p, i).normalize();
-      const swell = fbm(d.x * 2.5 + 4, d.y * 2.5, d.z * 2.5 - 1, 3), isl = islandAt(d);
+      const swell = fbm(d.x * 2.5 + 4, d.y * 2.5, d.z * 2.5 - 1, 3), il = islandAt(d);
       const h = baseHeight(d);
-      c.copy(deep).lerp(mid, smooth(-0.3, 0.3, swell));
-      c.lerp(shallow, smooth(2.4, 1.0, isl));
-      const ridge = Math.abs(fbm(d.x * 7 - 3, d.y * 7 + 5, d.z * 7, 2));
-      c.lerp(lines, smooth(0.05, 0.0, ridge) * 0.75);
-      if (isl < 1.3 && isl > 1.0) c.lerp(foam, 0.85);
-      if (isl < 1.0) { c.copy(sand); if (isl < 0.6) c.lerp(grass, smooth(0.6, 0.4, isl)); }
-      p.setXYZ(i, d.x * h, d.y * h, d.z * h); col.set([c.r, c.g, c.b], i * 3);
+      c.copy(deep).lerp(mid, smooth(-0.35, 0.35, swell));
+      c.lerp(shallow, smooth(2.4, 1.0, il));
+      if (il < 1.0) { c.copy(sand); if (il < 0.6) c.lerp(grass, smooth(0.6, 0.4, il)); }
+      p.setXYZ(i, d.x * h, d.y * h, d.z * h); col.set([c.r, c.g, c.b], i * 3); isl[i] = Math.min(il, 3);
     }
-    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.computeVertexNormals();
-    const ocean = new THREE.Mesh(g, toon(0xffffff, { vertexColors: true, rim: 0.22, rimColor: 0xcff6ff, wobble: 0.0016 }));
+    g.setAttribute('color', new THREE.BufferAttribute(col, 3)); g.setAttribute('aIsl', new THREE.BufferAttribute(isl, 1)); g.computeVertexNormals();
+    const ocean = new THREE.Mesh(g, waterMaterial());
     ocean.receiveShadow = true; withOutline(ocean, 0.003, OUTLINE); group.add(ocean);
     group.add(atmosphere(0xbff2ff, 0x5aa8ff, 0.2));
   }
@@ -155,7 +222,7 @@ export function createOcean() {
     const A = V().crossVectors(c, t).normalize(), pos = [], idx = [];
     for (let j = 0; j <= rows; j++) for (let i = 0; i <= cols; i++) {
       const d = c.clone().applyAxisAngle(t, ((i / cols) - 0.5) * w).applyAxisAngle(A, a0 + (a1 - a0) * (j / rows)).normalize();
-      d.multiplyScalar(Math.max(heightAt(d), 1.0025) + lift); pos.push(d.x, d.y, d.z);
+      d.multiplyScalar(Math.max(baseHeight(d), 1.0025) + lift); pos.push(d.x, d.y, d.z);
     }
     for (let j = 0; j < rows; j++) for (let i = 0; i < cols; i++) { if (gap && j % gap === gap - 1) continue; const a = j * (cols + 1) + i, b = a + cols + 1; idx.push(a, b, a + 1, a + 1, b, b + 1); }
     const g = new THREE.BufferGeometry(); g.setAttribute('position', new THREE.Float32BufferAttribute(pos, 3)); g.setIndex(idx); return g;
@@ -206,7 +273,7 @@ export function createOcean() {
     for (let k = 1; k <= 4; k++) {
       const d = c.clone().applyAxisAngle(A, (k / 5) * L).normalize(), tt = V().crossVectors(A, d).normalize();
       const ch = new THREE.Mesh(chevGeo, chevMat); ch.scale.setScalar(4 * W * (60 / R));
-      ch.position.copy(d).multiplyScalar(heightAt(d) + 0.007);
+      ch.position.copy(d).multiplyScalar(baseHeight(d) + 0.0075);
       ch.quaternion.setFromRotationMatrix(new THREE.Matrix4().makeBasis(V().crossVectors(tt, d), tt, d));
       lane.add(ch);
     }
@@ -251,7 +318,7 @@ export function createOcean() {
     if (islandAt(d) < 1.6) return;
     const ang = 7 / G.R;
     const m = new THREE.Mesh(whirlGeo, whirlMat); m.renderOrder = 1;
-    const holder = new THREE.Group(); holder.position.copy(d).multiplyScalar(1.004); holder.quaternion.setFromUnitVectors(V(0, 0, 1), d); holder.add(m); m.scale.setScalar(0.001);
+    const holder = new THREE.Group(); holder.position.copy(d).multiplyScalar(1.0045); holder.quaternion.setFromUnitVectors(V(0, 0, 1), d); holder.add(m); m.scale.setScalar(0.001);
     group.add(holder);
     whirls.push({ dir: d.clone(), ang, holder, m, age: 0 });
     if (whirls.length > 7) { const old = whirls.shift(); disposeObj(old.holder); }
@@ -282,6 +349,7 @@ export function createOcean() {
   // ---------------- per-frame
   let wakeTimer = 0;
   function update(dt, { playing, speed, camUp }) {
+    uSunView.value.copy(uSunDir.value).transformDirection(camera.matrixWorldInverse);
     const { up, fwd } = G, T = uTime.value;
     const hull = player.userData.hull;
     hull.rotation.z = Math.sin(T * 2.1) * 0.06 - G.steerVis * 0.12;
