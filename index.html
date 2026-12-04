@@ -12,7 +12,7 @@
 <canvas id="game"></canvas>
 
 <div id="hud" class="hidden">
-  <div id="score-box"><div id="score">0</div><div class="lbl">SCORE</div><div id="shards"><span class="gem">◆</span> × <span id="shard-count">0</span></div></div>
+  <div id="score-box"><div id="score">0</div><div class="lbl">SCORE</div><div id="shards"><span class="gem" id="pickup-icon">◆</span> × <span id="shard-count">0</span></div></div>
   <div id="radius-box"><div id="radius">60.0</div><div class="lbl wide">MOON RADIUS</div><div id="radius-bar"><div id="radius-fill"></div></div></div>
   <button id="pause-btn" aria-label="Pause"><span></span><span></span></button>
   <div id="touch-hint">hold left / right to steer</div>
@@ -21,14 +21,26 @@
 
 <div id="title" class="screen">
   <h1>CRUMBLE</h1>
-  <p class="tag">Keep your tiny moon alive.</p>
-  <button id="play-btn" class="big">PLAY</button>
-  <div class="how">
-    <p><b>Steer:</b> A / D or ← / → &nbsp;·&nbsp; on phone, hold the left or right side</p>
-    <p>Dodge the <span class="warn">red rings</span>. Every comet shrinks the moon.</p>
-    <p>Grab <span class="cy">core shards</span> to grow it back. Craters slow you down.</p>
+  <p class="tag">CHOOSE YOUR HOME</p>
+  <div id="planets">
+    <div class="planet" data-world="meadow" tabindex="0">
+      <img src="assets/card_meadow.jpg" alt="Meadow Moon">
+      <div class="pname">Meadow Moon</div>
+      <div class="pdesc">Drive a rover. Dodge falling comets.</div>
+      <div class="pchip"><span class="warn">comets</span> · craters · <span class="cy">shards</span></div>
+      <div class="pbest"></div>
+    </div>
+    <div class="planet" data-world="ocean" tabindex="0">
+      <img src="assets/card_ocean.jpg" alt="Ocean World">
+      <div class="pname">Ocean World</div>
+      <div class="pdesc">Steer a tugboat. Outrun the tsunamis.</div>
+      <div class="pchip"><span class="warn">tsunamis</span> · whirlpools · <span class="pl">pearls</span></div>
+      <div class="pbest"></div>
+    </div>
   </div>
-  <p id="best-title" class="best"></p>
+  <button id="play-btn" class="big">PLAY</button>
+  <p class="how"><b>Steer:</b> A / D or ← / → &nbsp;·&nbsp; on phone, hold the left or right side.<br>Dodge the <span class="warn">red warnings</span>, collect pickups to grow your world back.</p>
+  <p class="soon">Coming soon: 🔒 Ice World · 🔒 Lava World</p>
 </div>
 
 <div id="paused" class="screen hidden">
@@ -37,6 +49,7 @@
   <button id="restart-btn">RESTART</button>
   <button id="sound-btn">SOUND: ON</button>
   <button id="gfx-btn">GRAPHICS: HIGH</button>
+  <button id="quit-btn">PLANETS</button>
 </div>
 
 <div id="over" class="screen hidden">
@@ -44,7 +57,7 @@
   <div class="final"><div id="final-score">0</div><div class="lbl">SCORE</div></div>
   <p id="final-best" class="best"></p>
   <button id="retry-btn" class="big">RETRY</button>
-  <button id="menu-btn">MENU</button>
+  <button id="menu-btn">PLANETS</button>
 </div>
 
 <script type="importmap">{ "imports": { "three": "./js/vendor/three.module.js", "three/addons/": "./js/vendor/addons/" } }</script>

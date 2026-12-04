@@ -1,6 +1,13 @@
 # Crumble
 
-Keep your tiny moon alive. Drive a little rover around a low-poly moon, dodge the comets that keep smashing into it (each one makes the moon smaller), and grab glowing core shards to grow it back.
+Keep your tiny world alive. Pick a home planet, dodge whatever keeps smashing into it (each hit makes the planet smaller), and collect pickups to grow it back.
+
+| Planet | You drive | Dodge | Slows you down | Collect |
+|---|---|---|---|---|
+| **Meadow Moon** | a rover | falling comets | craters | core shards |
+| **Ocean World** | a tugboat | tsunamis that sweep across the sea | whirlpools (they also spin you) and islands | pearl clams |
+
+Each planet keeps its own best score. Choose a planet on the title screen (click a card, or use `←` / `→`), or link straight to one with `?world=ocean` or `?world=meadow`.
 
 Plays in any modern browser on Windows, Mac, Linux, Android and iPhone. No install, no build step.
 
@@ -12,13 +19,21 @@ Plays in any modern browser on Windows, Mac, Linux, Android and iPhone. No insta
 | Pause | `Esc` or `P` | Pause button, top right |
 | Start / retry | `Space` or `Enter` | Tap the button |
 
-## Rules
+## Rules (Meadow Moon)
 
 - A red ring appears where a comet will land. Be outside it when it hits.
 - Every impact shrinks the moon and leaves a crater. Craters slow you down.
 - Each core shard grows the moon back a bit and is worth 10 points.
 - You lose if a comet hits you or the moon shrinks below radius 15.
 - Score = seconds survived + 10 per shard. Your best score is saved in the browser.
+
+## Rules (Ocean World)
+
+- A dashed red lane with arrows shows where a tsunami will sweep and which way it is going. Get out of the lane before the wave arrives.
+- Every wave that crashes shrinks the ocean and leaves a whirlpool behind. Whirlpools slow you, spin you and pull you in.
+- Islands are solid: you bounce off the beach.
+- Each pearl clam grows the ocean back and is worth 10 points.
+- You lose if a tsunami catches you or the ocean drains below radius 15.
 
 ## Graphics
 
@@ -58,3 +73,9 @@ Then open http://localhost:8000.
 ## Testing hooks
 
 `index.html?autoplay` starts a run straight away. `?autoplay&sim=10&bot` fast-forwards 10 seconds with a simple steering bot.
+
+## Code layout
+
+- `js/core.js`: shared engine (renderer, toon materials, particles, sound, game state).
+- `js/worlds/meadow.js`, `js/worlds/ocean.js`: one file per planet (scenery, player, hazards, pickups). A new planet is a new file that returns the same shape.
+- `js/game.js`: game loop, planet select, input, camera and HUD.
