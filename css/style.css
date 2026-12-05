@@ -41,15 +41,15 @@ button.big:hover{background:#ff9d60}
 #over-reason{color:var(--warn);font-size:30px}
 #title{gap:10px;overflow-y:auto;justify-content:flex-start;padding-top:max(4vh,calc(16px + env(safe-area-inset-top)))}
 #title h1{font-size:clamp(46px,11vw,96px)}
-#planets{display:flex;gap:16px;justify-content:center;flex-wrap:nowrap;margin:6px 0 10px;max-width:100%}
-.planet{width:min(42vw,230px);padding:12px 12px 10px;border-radius:22px;background:#1d1440b8;border:2px solid #ffffff26;cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s;outline:none;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
+#planets{display:flex;gap:clamp(8px,2vw,16px);justify-content:center;flex-wrap:nowrap;margin:6px 0 10px;max-width:100%}
+.planet{width:min(31vw,215px);padding:clamp(7px,1.6vw,12px) clamp(7px,1.6vw,12px) 10px;border-radius:22px;background:#1d1440b8;border:2px solid #ffffff26;cursor:pointer;transition:transform .15s,border-color .15s,box-shadow .15s;outline:none;backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px)}
 .planet:hover{transform:translateY(-3px)}
 .planet.sel{border-color:var(--cyan);box-shadow:0 0 0 3px #5ef2e633,0 10px 30px #0006;transform:translateY(-4px)}
 .planet img{width:100%;aspect-ratio:1;border-radius:14px;display:block;object-fit:cover}
-.pname{font-size:clamp(17px,4.4vw,22px);font-weight:bold;margin-top:8px}
-.pdesc{font-size:13px;color:var(--lav);margin-top:3px;line-height:1.35;min-height:2.7em}
-.pchip{display:inline-block;font-size:12px;margin-top:6px;padding:3px 10px;border-radius:20px;background:#ffffff14}
+.pname{font-size:clamp(14px,3.6vw,21px);font-weight:bold;margin-top:8px}
+.pdesc{font-size:clamp(11px,2.6vw,13px);color:var(--lav);margin-top:3px;line-height:1.35;min-height:2.7em}
+.pchip{display:inline-block;font-size:clamp(10px,2.3vw,12px);margin-top:6px;padding:3px 10px;border-radius:20px;background:#ffffff14}
 .pbest{color:var(--cream);font-size:13px;margin-top:6px;opacity:.9}
-.pl{color:#ffd6f5;font-weight:bold}
+.pl{color:#ffd6f5;font-weight:bold}.fi{color:#ffb066;font-weight:bold}
 .soon{color:var(--lav);opacity:.65;font-size:13px;letter-spacing:2px;margin:2px 0 10px}
 @media (max-height:620px) and (orientation:landscape){.planet img{width:46%;margin:0 auto}.pdesc{min-height:0}#title h1{font-size:44px}.soon{display:none}}

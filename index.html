@@ -6,7 +6,7 @@
 <meta name="theme-color" content="#1d1440">
 <title>Crumble</title>
 <link rel="icon" type="image/png" href="assets/icon.png">
-<link rel="stylesheet" href="css/style.css?v=2">
+<link rel="stylesheet" href="css/style.css?v=3">
 </head>
 <body>
 <canvas id="game"></canvas>
@@ -37,10 +37,17 @@
       <div class="pchip"><span class="warn">tsunamis</span> · whirlpools · <span class="pl">pearls</span></div>
       <div class="pbest"></div>
     </div>
+    <div class="planet" data-world="ice" tabindex="0">
+      <img src="assets/card_ice.jpg" alt="Ice World">
+      <div class="pname">Ice World</div>
+      <div class="pdesc">Sled with a penguin. Don't fall in the cracks.</div>
+      <div class="pchip"><span class="warn">cracks</span> · slippery ice · <span class="fi">fish</span></div>
+      <div class="pbest"></div>
+    </div>
   </div>
   <button id="play-btn" class="big">PLAY</button>
   <p class="how"><b>Steer:</b> A / D or ← / → &nbsp;·&nbsp; on phone, hold the left or right side.<br>Dodge the <span class="warn">red warnings</span>, collect pickups to grow your world back.</p>
-  <p class="soon">Coming soon: 🔒 Ice World · 🔒 Lava World</p>
+  <p class="soon">Coming soon: 🔒 Lava World</p>
 </div>
 
 <div id="paused" class="screen hidden">
@@ -61,6 +68,6 @@
 </div>
 
 <script type="importmap">{ "imports": { "three": "./js/vendor/three.module.js", "three/addons/": "./js/vendor/addons/" } }</script>
-<script type="module" src="js/game.js?v=2"></script>
+<script type="module" src="js/game.js?v=3"></script>
 </body>
 </html>

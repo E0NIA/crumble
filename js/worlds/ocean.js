@@ -439,7 +439,9 @@ export function createOcean() {
 
   return {
     key: 'ocean', name: 'Ocean World', radiusLabel: 'OCEAN RADIUS', crumbleReason: 'THE OCEAN DRAINED AWAY',
-    group, heightAt, player, playerScale: 3.2, makePickup, pickupGlow: TEX.pearl,
+    group, heightAt, player, playerScale: 3.2, makePickup, pickupGlow: TEX.pearl, pickupIcon: '●', pickupColor: '#fff3fb',
+    animPickup: (ud, t) => { ud.lid.rotation.x = -0.75 - 0.35 * (0.5 + 0.5 * Math.sin(t * 2.2)); },
+    spawn: { base: 2.6, min: 1.1, ramp: 0.012, maxActive: 2 },
     isBlocked: (d) => islandAt(d) < 1.6,
     sky: skyTexture([[0, '#16285c'], [0.45, '#2f5fa0'], [0.8, '#7fb4d8'], [1, '#ffd9a8']]),
     bodyBg: 'linear-gradient(#16285c,#7fb4d8)',

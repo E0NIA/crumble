@@ -319,7 +319,7 @@ export function createMeadow() {
 
   return {
     key: 'meadow', name: 'Meadow Moon', radiusLabel: 'MOON RADIUS', crumbleReason: 'THE MOON CRUMBLED',
-    group, heightAt, player, playerScale: 3.0, makePickup, pickupGlow: TEX.cyan,
+    group, heightAt, player, playerScale: 3.0, makePickup, pickupGlow: TEX.cyan, pickupIcon: '◆', pickupColor: '#5ef2e6',
     sky: skyTexture([[0, '#1b1442'], [0.45, '#4a2a72'], [0.8, '#a2558a'], [1, '#f3a77c']]),
     bodyBg: 'linear-gradient(#1d1440,#5a2d6e)',
     light: { ambient: [0xc4b0ff, 0.8], sun: [0xfff0d2, 2.7], bloom: 0.6 },

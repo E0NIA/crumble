@@ -6,9 +6,10 @@ import { CFG, Q, HIGH, G, V, $, params, isTouch, rand, clamp, Y_AXIS, uTime, uSu
   updateParticles, clearParticles, flashSprite } from './core.js';
 import { createMeadow } from './worlds/meadow.js';
 import { createOcean } from './worlds/ocean.js';
+import { createIce } from './worlds/ice.js';
 
-const FACTORIES = { meadow: createMeadow, ocean: createOcean };
-const ORDER = ['meadow', 'ocean'];
+const FACTORIES = { meadow: createMeadow, ocean: createOcean, ice: createIce };
+const ORDER = ['meadow', 'ocean', 'ice'];
 const worlds = {};
 
 // distant stars, shared by every world
@@ -47,8 +48,8 @@ function setWorld(key) {
   if (composer) composer.passes[1].strength = w.light.bloom;
   playerRoot.clear(); playerRoot.add(w.player); w.player.scale.setScalar(w.playerScale); w.player.visible = true;
   document.querySelector('#radius-box .lbl').textContent = w.radiusLabel;
-  $('pickup-icon').textContent = key === 'ocean' ? '●' : '◆';
-  $('pickup-icon').style.color = key === 'ocean' ? '#fff3fb' : '#5ef2e6';
+  $('pickup-icon').textContent = w.pickupIcon; $('pickup-icon').style.color = w.pickupColor;
+  $('shards').style.color = w.pickupColor;
   document.querySelectorAll('.planet').forEach((el) => el.classList.toggle('sel', el.dataset.world === key));
   localStorage.setItem('crumble-world', key);
   reset();
@@ -58,7 +59,7 @@ function clearPickups() { for (const p of pickups) disposeObj(p.obj); pickups.le
 function reset() {
   G.world.reset(); clearPickups(); clearParticles();
   G.R = G.Rshown = CFG.startRadius;
-  G.up.set(0, 1, 0); G.fwd.set(0, 0, 1); camUp.copy(G.up); camFwd.copy(G.fwd);
+  G.up.set(0, 1, 0); G.fwd.set(0, 0, 1); G.mv.set(0, 0, 1); camUp.copy(G.up); camFwd.copy(G.fwd);
   G.elapsed = 0; pickupCount = 0; spawnTimer = 1.8; pickupTimer = 1.5; G.slowTimer = 0; G.shake = 0; steer = 0;
   G.world.player.visible = true;
 }
@@ -152,13 +153,17 @@ function camDistance() {
 
 // ---------------------------------------------------------------- movement
 function movePlayer(dt, speed) {
-  const { up, fwd } = G;
+  const { up, fwd, mv } = G;
   fwd.applyAxisAngle(up, -steer * CFG.turnRate * dt);
-  const axis = tmp2.crossVectors(up, fwd).normalize();
+  // on slippery ground the direction of travel lags behind the heading, so you slide
+  const slide = G.world.slideAt ? G.world.slideAt(up) : 0;
+  if (slide > 0) mv.lerp(fwd, Math.min(1, dt * slide)).addScaledVector(up, -mv.dot(up)).normalize();
+  else mv.copy(fwd);
+  const axis = tmp2.crossVectors(up, mv).normalize();
   const ang = (speed * dt) / G.R;
   up.applyAxisAngle(axis, ang).normalize();
-  fwd.applyAxisAngle(axis, ang);
-  fwd.addScaledVector(up, -fwd.dot(up)).normalize();
+  fwd.applyAxisAngle(axis, ang).addScaledVector(up, -fwd.dot(up)).normalize();
+  mv.applyAxisAngle(axis, ang).addScaledVector(up, -mv.dot(up)).normalize();
 }
 const _m = new THREE.Matrix4(), _q = new THREE.Quaternion();
 function placePlayer(dt) {
@@ -217,10 +222,10 @@ export function update(dt) {
   if (playing) {
     spawnTimer -= dt;
     if (spawnTimer <= 0) {
-      const sc = G.spawnScale || 1;
-      if (w.key === 'ocean') {
-        spawnTimer = Math.max(1.1, 2.6 - G.elapsed * 0.012) * rand(0.85, 1.2) * sc;
-        if (w.hazardCount() < 2 + (G.elapsed > 60 ? 1 : 0)) w.spawnHazard();
+      const sc = G.spawnScale || 1, plan = w.spawn;
+      if (plan) {
+        spawnTimer = Math.max(plan.min, plan.base - G.elapsed * plan.ramp) * rand(0.85, 1.2) * sc;
+        if (w.hazardCount() < plan.maxActive + (G.elapsed > 60 ? 1 : 0)) w.spawnHazard();
       } else {
         spawnTimer = Math.max(0.55, 2.1 - G.elapsed * 0.013) * rand(0.8, 1.2) * sc;
         let n = 1; if (G.elapsed > 35 && Math.random() < 0.35) n++; if (G.elapsed > 80 && Math.random() < 0.35) n++;
@@ -237,7 +242,7 @@ export function update(dt) {
     p.obj.quaternion.setFromUnitVectors(Y_AXIS, p.dir);
     const ud = p.obj.userData;
     ud.spin.rotation.y = p.t * 1.5; ud.spin.position.y = Math.sin(p.t * 3) * 0.25;
-    if (ud.lid) ud.lid.rotation.x = -0.75 - 0.35 * (0.5 + 0.5 * Math.sin(p.t * 2.2));
+    if (w.animPickup) w.animPickup(ud, p.t);
     if (playing && p.obj.position.distanceTo(playerRoot.position) < CFG.pickupRadius) {
       pickupCount++; G.R = Math.min(CFG.startRadius, G.R + CFG.growPerPickup); sfx.pickup();
       flashSprite(p.obj.position.clone(), w.pickupGlow, 8);

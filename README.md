@@ -6,8 +6,9 @@ Keep your tiny world alive. Pick a home planet, dodge whatever keeps smashing in
 |---|---|---|---|---|
 | **Meadow Moon** | a rover | falling comets | craters | core shards |
 | **Ocean World** | a tugboat | tsunamis that sweep across the sea | whirlpools (they also spin you) and islands | pearl clams |
+| **Ice World** | a penguin on a sled | ice cracks that split open into crevasses | slippery frozen lakes (you slide) and crevasse walls | fish |
 
-Each planet keeps its own best score. Choose a planet on the title screen (click a card, or use `←` / `→`), or link straight to one with `?world=ocean` or `?world=meadow`.
+Each planet keeps its own best score. Choose a planet on the title screen (click a card, or use `←` / `→`), or link straight to one with `?world=meadow`, `?world=ocean` or `?world=ice`.
 
 Plays in any modern browser on Windows, Mac, Linux, Android and iPhone. No install, no build step.
 
@@ -74,8 +75,16 @@ Then open http://localhost:8000.
 
 `index.html?autoplay` starts a run straight away. `?autoplay&sim=10&bot` fast-forwards 10 seconds with a simple steering bot.
 
+## Rules (Ice World)
+
+- A red zone with a glowing crack shows where the ice is about to split. Be off it when it opens.
+- Every split shrinks the planet and leaves a crevasse. Crevasses are solid walls; after a while they freeze over again.
+- Frozen lakes are slippery: you keep sliding the way you were going while you turn.
+- Each fish grows the planet back and is worth 10 points.
+- You lose if you fall into a crevasse or the ice shrinks below radius 15.
+
 ## Code layout
 
 - `js/core.js`: shared engine (renderer, toon materials, particles, sound, game state).
-- `js/worlds/meadow.js`, `js/worlds/ocean.js`: one file per planet (scenery, player, hazards, pickups). A new planet is a new file that returns the same shape.
+- `js/worlds/meadow.js`, `js/worlds/ocean.js`, `js/worlds/ice.js`: one file per planet (scenery, player, hazards, pickups). A new planet is a new file that returns the same shape.
 - `js/game.js`: game loop, planet select, input, camera and HUD.

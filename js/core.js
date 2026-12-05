@@ -190,7 +190,7 @@ export const G = {
   world: null,
   state: 'title',
   R: CFG.startRadius, Rshown: CFG.startRadius,
-  up: V(0, 1, 0), fwd: V(0, 0, 1),
+  up: V(0, 1, 0), fwd: V(0, 0, 1), mv: V(0, 0, 1),
   elapsed: 0, slowTimer: 0, shake: 0, spin: 0,
   hooks: { shrink() {}, hit() {} },
 };
@@ -224,7 +224,7 @@ export const parts = [], puffs = [];
 const shockGeo = new THREE.RingGeometry(0.85, 1, 48); SHARED.add(shockGeo);
 const chunkGeo = new THREE.DodecahedronGeometry(0.7, 0); SHARED.add(chunkGeo);
 export function burst(pos, normal, n, mats, opts = {}) {
-  const { tex = TEX.dust, puffTint = null, flash = true, chunkScale = 1 } = opts;
+  const { tex = TEX.dust, puffTint = null, flash = true, chunkScale = 1, ring: withRing = true, puffs: nPuffs = 8 } = opts;
   for (let i = 0; i < n; i++) {
     const m = new THREE.Mesh(chunkGeo, mats[i % mats.length]);
     m.position.copy(pos); m.scale.setScalar(rand(0.5, 1.4) * chunkScale);
@@ -233,10 +233,12 @@ export function burst(pos, normal, n, mats, opts = {}) {
     scene.add(m);
   }
   if (flash) { const f = sprite(TEX.fire, 14, 1); f.position.copy(pos); scene.add(f); parts.push({ obj: f, flash: true, life: 0.35, max: 0.35 }); }
+  if (withRing) {
   const ring = new THREE.Mesh(shockGeo, new THREE.MeshBasicMaterial({ color: new THREE.Color(0xfff0c0).multiplyScalar(1.5), transparent: true, depthWrite: false, side: THREE.DoubleSide }));
   ring.position.copy(pos).addScaledVector(normal, 0.6); ring.quaternion.setFromUnitVectors(V(0, 0, 1), normal); ring.scale.setScalar(2);
   scene.add(ring); parts.push({ obj: ring, shock: true, life: 0.5, max: 0.5 });
-  for (let i = 0; i < 8; i++) puff(pos, normal, 1.6, true, tex, puffTint);
+  }
+  for (let i = 0; i < nPuffs; i++) puff(pos, normal, 1.6, true, tex, puffTint);
 }
 export function puff(pos, normal, size = 1, wide = false, tex = TEX.dust, tint = null) {
   const s = sprite(tex, rand(2.5, 4.5) * size, 0.85, false);
@@ -315,6 +317,7 @@ export const sfx = (() => {
     warn() { tone(880, 0.12, 'square', 0.05); tone(660, 0.12, 'square', 0.04, 0, 0.13); },
     impact() { noise(0.7, 0.7, 600); tone(90, 0.5, 'sine', 0.5, -50); },
     wave() { noise(1.6, 0.45, 900); tone(70, 1.2, 'sine', 0.3, -20); },
+    crack() { noise(0.25, 0.5, 3000, 'highpass'); noise(0.8, 0.5, 500); tone(180, 0.35, 'square', 0.06, -120); },
     splash() { noise(0.4, 0.35, 2400, 'bandpass'); },
     pickup() { tone(660, 0.12, 'triangle', 0.25); tone(990, 0.16, 'triangle', 0.25, 0, 0.08); tone(1320, 0.25, 'triangle', 0.2, 0, 0.16); },
     over() { tone(440, 0.9, 'sawtooth', 0.15, -330); noise(1.2, 0.5, 400); },
